@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Login</title>
+
+  <!-- ========== STYLE (how it looks) ========== -->
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6fb;
+      color: #18213b;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .box {
+      width: min(420px, 100%);
+      background: #ffffff;
+      border: 1px solid #d9deea;
+      border-radius: 14px;
+      padding: 28px;
+    }
+
+    h1 { font-size: 1.5rem; color: #1e3a8a; margin-bottom: 6px; }
+    h2 { font-size: 1.1rem; margin: 24px 0 10px; }
+    p.small { color: #5b6478; font-size: 0.9rem; }
+
+    input {
+      width: 100%;
+      height: 44px;
+      margin-top: 14px;
+      padding: 0 12px;
+      border: 1.5px solid #d9deea;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+    input:focus { outline: none; border-color: #1e3a8a; }
+
+    button {
+      height: 44px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 10px;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #172a63; }
+    button.full { width: 100%; margin-top: 12px; }
+    button.light { background: #e6e9f2; color: #18213b; }
+    button.light:hover { background: #d3d8e6; }
+
+    .error { color: #b42318; font-size: 0.9rem; margin-top: 8px; min-height: 1.2em; }
+
+    .welcome { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+    ul { list-style: none; }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #e6e9f2;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #aab3cc; }
+    .dot.online { background: #16a34a; }
+    .time { margin-left: auto; color: #5b6478; font-size: 0.8rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+
+<body>
+  <div class="box">
+
+    <!-- ========== PAGE 1: LOGIN ========== -->
+    <div id="loginPage">
+      <h1>Login</h1>
+      <p class="small">Enter your name to continue.</p>
+      <input id="nameInput" type="text" placeholder="Your name" maxlength="30">
+      <p id="error" class="error"></p>
+      <button id="loginBtn" class="full">Login</button>
+    </div>
+
+    <!-- ========== PAGE 2: AFTER LOGIN ========== -->
+    <div id="homePage" class="hidden">
+      <div class="welcome">
+        <h1 id="welcomeText"></h1>
+        <button id="logoutBtn" class="light">Logout</button>
+      </div>
+
+      <h2>People who logged in</h2>
+      <ul id="peopleList"></ul>
+      <p id="emptyText" class="small hidden">Nobody yet.</p>
+    </div>
+
+  </div>
+
+  <!-- ========== SCRIPT (what it does) ========== -->
+  <script>
+    // The browser's memory uses these two names
+    var PEOPLE_KEY = "simple_people";   // the list of everyone
+    var CURRENT_KEY = "simple_current"; // who is logged in right now
+
+    // Get the things we need from the page
+    var loginPage = document.getElementById("loginPage");
+    var homePage = document.getElementById("homePage");
+    var nameInput = document.getElementById("nameInput");
+    var errorText = document.getElementById("error");
+    var welcomeText = document.getElementById("welcomeText");
+    var peopleList = document.getElementById("peopleList");
+    var emptyText = document.getElementById("emptyText");
+
+    // ----- Read and save the list in the browser -----
+    function getPeople() {
+      var saved = localStorage.getItem(PEOPLE_KEY);
+      if (saved) { return JSON.parse(saved); }
+      return [];
+    }
+
+    function savePeople(people) {
+      localStorage.setItem(PEOPLE_KEY, JSON.stringify(people));
+    }
+
+    // ----- Login -----
+    function login() {
+      var name = nameInput.value.trim();
+
+      if (name === "") {
+        errorText.textContent = "Please enter your name.";
+        return;
+      }
+      errorText.textContent = "";
+
+      var people = getPeople();
+      var found = false;
+
+      // If this name is already in the list, mark it online again
+      for (var i = 0; i < people.length; i++) {
+        if (people[i].name.toLowerCase() === name.toLowerCase()) {
+          people[i].online = true;
+          people[i].time = new Date().toLocaleString();
+          found = true;
+        }
+      }
+
+      // If it is a new name, add it
+      if (!found) {
+        people.push({ name: name, online: true, time: new Date().toLocaleString() });
+      }
+
+      savePeople(people);
+      localStorage.setItem(CURRENT_KEY, name);
+      showHome();
+    }
+
+    // ----- Logout -----
+    function logout() {
+      var current = localStorage.getItem(CURRENT_KEY);
+      var people = getPeople();
+
+      for (var i = 0; i < people.length; i++) {
+        if (people[i].name.toLowerCase() === current.toLowerCase()) {
+          people[i].online = false;
+        }
+      }
+
+      savePeople(people);
+      localStorage.removeItem(CURRENT_KEY);
+      nameInput.value = "";
+      loginPage.classList.remove("hidden");
+      homePage.classList.add("hidden");
+    }
+
+    // ----- Show the second page with the list -----
+    function showHome() {
+      var current = localStorage.getItem(CURRENT_KEY);
+      welcomeText.textContent = "Hello, " + current;
+
+      var people = getPeople();
+      peopleList.innerHTML = "";
+
+      for (var i = 0; i < people.length; i++) {
+        var li = document.createElement("li");
+
+        var dot = document.createElement("span");
+        dot.className = "dot" + (people[i].online ? " online" : "");
+
+        var name = document.createElement("span");
+        name.textContent = people[i].name;
+
+        var time = document.createElement("span");
+        time.className = "time";
+        time.textContent = people[i].time;
+
+        li.appendChild(dot);
+        li.appendChild(name);
+        li.appendChild(time);
+        peopleList.appendChild(li);
+      }
+
+      emptyText.classList.toggle("hidden", people.length > 0);
+      loginPage.classList.add("hidden");
+      homePage.classList.remove("hidden");
+    }
+
+    // ----- Connect the buttons -----
+    document.getElementById("loginBtn").addEventListener("click", login);
+    document.getElementById("logoutBtn").addEventListener("click", logout);
+    nameInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { login(); }
+    });
+
+    // ----- When the page opens: if already logged in, go straight to page 2 -----
+    if (localStorage.getItem(CURRENT_KEY)) {
+      showHome();
+    }
+  </script>
+</body>
+</html>
