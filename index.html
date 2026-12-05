@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simple Login</title>
+  <title>Login with Database</title>
 
   <!-- ========== STYLE (how it looks) ========== -->
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       font-family: Arial, sans-serif;
       background: #f4f6fb;
@@ -18,61 +17,39 @@
       place-items: center;
       padding: 20px;
     }
-
     .box {
-      width: min(420px, 100%);
-      background: #ffffff;
+      width: min(460px, 100%);
+      background: #fff;
       border: 1px solid #d9deea;
       border-radius: 14px;
       padding: 28px;
     }
-
     h1 { font-size: 1.5rem; color: #1e3a8a; margin-bottom: 6px; }
-    h2 { font-size: 1.1rem; margin: 24px 0 10px; }
-    p.small { color: #5b6478; font-size: 0.9rem; }
-
+    h2 { font-size: 1.1rem; margin: 22px 0 8px; }
+    .small { color: #5b6478; font-size: 0.9rem; }
     input {
-      width: 100%;
-      height: 44px;
-      margin-top: 14px;
-      padding: 0 12px;
-      border: 1.5px solid #d9deea;
-      border-radius: 10px;
-      font-size: 1rem;
+      width: 100%; height: 44px; margin-top: 14px; padding: 0 12px;
+      border: 1.5px solid #d9deea; border-radius: 10px; font-size: 1rem;
     }
     input:focus { outline: none; border-color: #1e3a8a; }
-
     button {
-      height: 44px;
-      padding: 0 20px;
-      border: 0;
-      border-radius: 10px;
-      background: #1e3a8a;
-      color: #ffffff;
-      font-size: 1rem;
-      font-weight: bold;
-      cursor: pointer;
+      height: 44px; padding: 0 18px; border: 0; border-radius: 10px;
+      background: #1e3a8a; color: #fff; font-size: 0.95rem; font-weight: bold; cursor: pointer;
     }
     button:hover { background: #172a63; }
+    button:disabled { opacity: 0.6; cursor: wait; }
     button.full { width: 100%; margin-top: 12px; }
     button.light { background: #e6e9f2; color: #18213b; }
     button.light:hover { background: #d3d8e6; }
-
-    .error { color: #b42318; font-size: 0.9rem; margin-top: 8px; min-height: 1.2em; }
-
-    .welcome { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-
-    ul { list-style: none; }
-    li {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 0;
-      border-bottom: 1px solid #e6e9f2;
-    }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #aab3cc; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .message { margin-top: 10px; min-height: 1.2em; font-size: 0.9rem; color: #5b6478; }
+    .message.error { color: #b42318; }
+    ul { list-style: none; margin-top: 6px; }
+    li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e6e9f2; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #aab3cc; flex-shrink: 0; }
     .dot.online { background: #16a34a; }
-    .time { margin-left: auto; color: #5b6478; font-size: 0.8rem; }
+    .time { margin-left: auto; color: #5b6478; font-size: 0.8rem; text-align: right; }
     .hidden { display: none; }
   </style>
 </head>
@@ -83,144 +60,202 @@
     <!-- ========== PAGE 1: LOGIN ========== -->
     <div id="loginPage">
       <h1>Login</h1>
-      <p class="small">Enter your name to continue.</p>
+      <p class="small">Enter your name. It will be saved in the database.</p>
       <input id="nameInput" type="text" placeholder="Your name" maxlength="30">
-      <p id="error" class="error"></p>
+      <p id="loginMessage" class="message"></p>
       <button id="loginBtn" class="full">Login</button>
     </div>
 
     <!-- ========== PAGE 2: AFTER LOGIN ========== -->
     <div id="homePage" class="hidden">
-      <div class="welcome">
+      <div class="top">
         <h1 id="welcomeText"></h1>
         <button id="logoutBtn" class="light">Logout</button>
       </div>
 
-      <h2>People who logged in</h2>
+      <div class="row">
+        <button id="allBtn">Who has logged in</button>
+        <button id="onlineBtn">Who is online</button>
+      </div>
+
+      <h2 id="listTitle"></h2>
+      <p id="homeMessage" class="message"></p>
       <ul id="peopleList"></ul>
-      <p id="emptyText" class="small hidden">Nobody yet.</p>
     </div>
 
   </div>
 
   <!-- ========== SCRIPT (what it does) ========== -->
-  <script>
-    // The browser's memory uses these two names
-    var PEOPLE_KEY = "simple_people";   // the list of everyone
-    var CURRENT_KEY = "simple_current"; // who is logged in right now
+  <script type="module">
+    // 1. Load Firebase (the database service made by Google)
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, setDoc, updateDoc, collection, getDocs, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // Get the things we need from the page
-    var loginPage = document.getElementById("loginPage");
-    var homePage = document.getElementById("homePage");
-    var nameInput = document.getElementById("nameInput");
-    var errorText = document.getElementById("error");
-    var welcomeText = document.getElementById("welcomeText");
-    var peopleList = document.getElementById("peopleList");
-    var emptyText = document.getElementById("emptyText");
+    // 2. PASTE YOUR OWN FIREBASE SETTINGS HERE (see the setup steps)
+    const firebaseConfig = {
+      apiKey: "PASTE_HERE",
+      authDomain: "PASTE_HERE",
+      projectId: "PASTE_HERE",
+      storageBucket: "PASTE_HERE",
+      messagingSenderId: "PASTE_HERE",
+      appId: "PASTE_HERE"
+    };
 
-    // ----- Read and save the list in the browser -----
-    function getPeople() {
-      var saved = localStorage.getItem(PEOPLE_KEY);
-      if (saved) { return JSON.parse(saved); }
-      return [];
+    // 3. Get the things we need from the page
+    const loginPage = document.getElementById("loginPage");
+    const homePage = document.getElementById("homePage");
+    const nameInput = document.getElementById("nameInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginMessage = document.getElementById("loginMessage");
+    const welcomeText = document.getElementById("welcomeText");
+    const listTitle = document.getElementById("listTitle");
+    const homeMessage = document.getElementById("homeMessage");
+    const peopleList = document.getElementById("peopleList");
+
+    const CURRENT_KEY = "login_db_current";   // remembers who is logged in on this device
+    const ONLINE_SECONDS = 90;                // seen in the last 90 seconds = online
+
+    if (firebaseConfig.apiKey === "PASTE_HERE") {
+      loginMessage.textContent = "Firebase settings are missing. Paste them into the code first.";
+      loginMessage.className = "message error";
+      loginBtn.disabled = true;
+      throw new Error("Firebase config not filled in");
     }
 
-    function savePeople(people) {
-      localStorage.setItem(PEOPLE_KEY, JSON.stringify(people));
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    let heartbeat = null;
+
+    // A safe database id from the name, e.g. "Priya Sharma" -> "priya_sharma"
+    function makeId(name) {
+      return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
     }
 
-    // ----- Login -----
-    function login() {
-      var name = nameInput.value.trim();
+    // ----- LOGIN: save the name in the database -----
+    async function login() {
+      const name = nameInput.value.trim().replace(/\s+/g, " ");
+      const id = makeId(name);
 
-      if (name === "") {
-        errorText.textContent = "Please enter your name.";
+      if (id === "") {
+        loginMessage.textContent = "Please enter your name.";
+        loginMessage.className = "message error";
         return;
       }
-      errorText.textContent = "";
 
-      var people = getPeople();
-      var found = false;
+      loginBtn.disabled = true;
+      loginMessage.className = "message";
+      loginMessage.textContent = "Saving to database...";
 
-      // If this name is already in the list, mark it online again
-      for (var i = 0; i < people.length; i++) {
-        if (people[i].name.toLowerCase() === name.toLowerCase()) {
-          people[i].online = true;
-          people[i].time = new Date().toLocaleString();
-          found = true;
-        }
+      try {
+        await setDoc(doc(db, "users", id), {
+          name: name,
+          online: true,
+          lastLogin: serverTimestamp(),
+          lastSeen: serverTimestamp()
+        }, { merge: true });
+
+        localStorage.setItem(CURRENT_KEY, name);
+        showHome(name);
+      } catch (error) {
+        loginMessage.textContent = "Could not save: " + error.message;
+        loginMessage.className = "message error";
       }
-
-      // If it is a new name, add it
-      if (!found) {
-        people.push({ name: name, online: true, time: new Date().toLocaleString() });
-      }
-
-      savePeople(people);
-      localStorage.setItem(CURRENT_KEY, name);
-      showHome();
+      loginBtn.disabled = false;
     }
 
-    // ----- Logout -----
-    function logout() {
-      var current = localStorage.getItem(CURRENT_KEY);
-      var people = getPeople();
-
-      for (var i = 0; i < people.length; i++) {
-        if (people[i].name.toLowerCase() === current.toLowerCase()) {
-          people[i].online = false;
-        }
+    // ----- LOGOUT: mark the person as offline in the database -----
+    async function logout() {
+      const name = localStorage.getItem(CURRENT_KEY);
+      clearInterval(heartbeat);
+      if (name) {
+        try { await updateDoc(doc(db, "users", makeId(name)), { online: false }); } catch (e) {}
       }
-
-      savePeople(people);
       localStorage.removeItem(CURRENT_KEY);
       nameInput.value = "";
-      loginPage.classList.remove("hidden");
+      loginMessage.textContent = "";
+      peopleList.innerHTML = "";
+      homeMessage.textContent = "";
+      listTitle.textContent = "";
       homePage.classList.add("hidden");
+      loginPage.classList.remove("hidden");
     }
 
-    // ----- Show the second page with the list -----
-    function showHome() {
-      var current = localStorage.getItem(CURRENT_KEY);
-      welcomeText.textContent = "Hello, " + current;
-
-      var people = getPeople();
-      peopleList.innerHTML = "";
-
-      for (var i = 0; i < people.length; i++) {
-        var li = document.createElement("li");
-
-        var dot = document.createElement("span");
-        dot.className = "dot" + (people[i].online ? " online" : "");
-
-        var name = document.createElement("span");
-        name.textContent = people[i].name;
-
-        var time = document.createElement("span");
-        time.className = "time";
-        time.textContent = people[i].time;
-
-        li.appendChild(dot);
-        li.appendChild(name);
-        li.appendChild(time);
-        peopleList.appendChild(li);
-      }
-
-      emptyText.classList.toggle("hidden", people.length > 0);
+    // ----- Show page 2 and keep telling the database "I am still here" -----
+    function showHome(name) {
+      welcomeText.textContent = "Hello, " + name;
       loginPage.classList.add("hidden");
       homePage.classList.remove("hidden");
+
+      clearInterval(heartbeat);
+      heartbeat = setInterval(function () {
+        updateDoc(doc(db, "users", makeId(name)), { online: true, lastSeen: serverTimestamp() }).catch(function () {});
+      }, 30000);
+    }
+
+    // ----- FETCH from the database and show the list -----
+    async function loadPeople(onlyOnline) {
+      listTitle.textContent = onlyOnline ? "People online now" : "People who have logged in";
+      homeMessage.className = "message";
+      homeMessage.textContent = "Loading from database...";
+      peopleList.innerHTML = "";
+
+      try {
+        const snapshot = await getDocs(collection(db, "users"));
+        const now = Date.now();
+        const people = [];
+
+        snapshot.forEach(function (d) {
+          const data = d.data();
+          const seen = data.lastSeen ? data.lastSeen.toDate() : null;
+          const isOnline = data.online === true && seen !== null && (now - seen.getTime()) < ONLINE_SECONDS * 1000;
+          people.push({ name: data.name, online: isOnline, seen: seen });
+        });
+
+        const shown = onlyOnline ? people.filter(function (p) { return p.online; }) : people;
+        shown.sort(function (a, b) { return (b.seen || 0) - (a.seen || 0); });
+
+        homeMessage.textContent = shown.length === 0 ? "Nobody found." : shown.length + " found.";
+
+        shown.forEach(function (p) {
+          const li = document.createElement("li");
+
+          const dot = document.createElement("span");
+          dot.className = "dot" + (p.online ? " online" : "");
+
+          const name = document.createElement("span");
+          name.textContent = p.name;
+
+          const time = document.createElement("span");
+          time.className = "time";
+          time.textContent = p.seen ? "Last seen " + p.seen.toLocaleString() : "";
+
+          li.appendChild(dot);
+          li.appendChild(name);
+          li.appendChild(time);
+          peopleList.appendChild(li);
+        });
+      } catch (error) {
+        homeMessage.textContent = "Could not load: " + error.message;
+        homeMessage.className = "message error";
+      }
     }
 
     // ----- Connect the buttons -----
-    document.getElementById("loginBtn").addEventListener("click", login);
+    loginBtn.addEventListener("click", login);
     document.getElementById("logoutBtn").addEventListener("click", logout);
+    document.getElementById("allBtn").addEventListener("click", function () { loadPeople(false); });
+    document.getElementById("onlineBtn").addEventListener("click", function () { loadPeople(true); });
     nameInput.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") { login(); }
+      if (event.key === "Enter") login();
     });
 
     // ----- When the page opens: if already logged in, go straight to page 2 -----
-    if (localStorage.getItem(CURRENT_KEY)) {
-      showHome();
+    const saved = localStorage.getItem(CURRENT_KEY);
+    if (saved) {
+      showHome(saved);
+      updateDoc(doc(db, "users", makeId(saved)), { online: true, lastSeen: serverTimestamp() }).catch(function () {});
     }
   </script>
 </body>
