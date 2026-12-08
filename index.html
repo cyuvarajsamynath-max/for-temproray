@@ -3,260 +3,179 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login with Database</title>
-
-  <!-- ========== STYLE (how it looks) ========== -->
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: Arial, sans-serif;
-      background: #f4f6fb;
-      color: #18213b;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-    }
-    .box {
-      width: min(460px, 100%);
-      background: #fff;
-      border: 1px solid #d9deea;
-      border-radius: 14px;
-      padding: 28px;
-    }
-    h1 { font-size: 1.5rem; color: #1e3a8a; margin-bottom: 6px; }
-    h2 { font-size: 1.1rem; margin: 22px 0 8px; }
-    .small { color: #5b6478; font-size: 0.9rem; }
-    input {
-      width: 100%; height: 44px; margin-top: 14px; padding: 0 12px;
-      border: 1.5px solid #d9deea; border-radius: 10px; font-size: 1rem;
-    }
-    input:focus { outline: none; border-color: #1e3a8a; }
-    button {
-      height: 44px; padding: 0 18px; border: 0; border-radius: 10px;
-      background: #1e3a8a; color: #fff; font-size: 0.95rem; font-weight: bold; cursor: pointer;
-    }
-    button:hover { background: #172a63; }
-    button:disabled { opacity: 0.6; cursor: wait; }
-    button.full { width: 100%; margin-top: 12px; }
-    button.light { background: #e6e9f2; color: #18213b; }
-    button.light:hover { background: #d3d8e6; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .message { margin-top: 10px; min-height: 1.2em; font-size: 0.9rem; color: #5b6478; }
-    .message.error { color: #b42318; }
-    ul { list-style: none; margin-top: 6px; }
-    li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e6e9f2; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #aab3cc; flex-shrink: 0; }
-    .dot.online { background: #16a34a; }
-    .time { margin-left: auto; color: #5b6478; font-size: 0.8rem; text-align: right; }
-    .hidden { display: none; }
-  </style>
+  <title>CGPAHub | GPA and CGPA calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
+<body class="locked">
 
-<body>
-  <div class="box">
+  <!-- 1. Entrance screen -->
+  <button type="button" id="splash" aria-label="Enter CGPAHub">
+    <span class="aurora" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="logo" aria-hidden="true">
+      <span class="ch" style="--i:0">C</span><span class="ch" style="--i:1">G</span><span class="ch" style="--i:2">P</span><span class="ch" style="--i:3">A</span><span class="ch gold" style="--i:4">H</span><span class="ch gold" style="--i:5">u</span><span class="ch gold" style="--i:6">b</span>
+    </span>
+    <span class="splash-tag">Your GPA, worked out in seconds</span>
+    <span class="splash-hint">Tap anywhere to start</span>
+  </button>
 
-    <!-- ========== PAGE 1: LOGIN ========== -->
-    <div id="loginPage">
-      <h1>Login</h1>
-      <p class="small">Enter your name. It will be saved in the database.</p>
-      <input id="nameInput" type="text" placeholder="Your name" maxlength="30">
-      <p id="loginMessage" class="message"></p>
-      <button id="loginBtn" class="full">Login</button>
+  <!-- 2. Login screen (name + roll number) -->
+  <section id="loginScreen" hidden aria-labelledby="loginTitle">
+    <span class="aurora" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="login-card">
+      <p class="login-brand">CGPA<span>Hub</span></p>
+      <h2 id="loginTitle">Welcome! Who's calculating?</h2>
+      <p class="login-sub">Enter your name and roll number to continue.</p>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="field">
+          <label for="userName">Full name</label>
+          <input id="userName" name="name" type="text" placeholder="e.g. Priya Sharma" autocomplete="name" maxlength="40" aria-describedby="nameError">
+          <p class="field-error" id="nameError" role="alert"></p>
+        </div>
+
+        <div class="field">
+          <label for="rollNo">Roll number</label>
+          <input id="rollNo" name="roll" type="text" placeholder="e.g. 21CS104" autocomplete="off" autocapitalize="characters" maxlength="20" aria-describedby="rollError">
+          <p class="field-error" id="rollError" role="alert"></p>
+        </div>
+
+        <button type="submit" id="loginBtn" class="btn btn-primary btn-block">
+          <span class="btn-text">Continue</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+      </form>
     </div>
+  </section>
 
-    <!-- ========== PAGE 2: AFTER LOGIN ========== -->
-    <div id="homePage" class="hidden">
-      <div class="top">
-        <h1 id="welcomeText"></h1>
-        <button id="logoutBtn" class="light">Logout</button>
-      </div>
+  <!-- 3. Main app (shown after login) -->
+  <div id="app" hidden>
+    <header class="site-header">
+      <a href="#" class="brand">CGPA<span>Hub</span></a>
+      <nav class="header-actions">
+        <button type="button" id="themeBtn" class="icon-btn" aria-label="Switch to dark mode">🌙</button>
+        <div class="user-chip" title="Signed in">
+          <span class="avatar" id="userAvatar" aria-hidden="true"></span>
+          <span class="user-text">
+            <span class="user-name" id="userNameShown"></span>
+            <span class="user-roll" id="userRollShown"></span>
+          </span>
+        </div>
+        <button type="button" id="logoutBtn" class="btn btn-outline">Log out</button>
+      </nav>
+    </header>
 
-      <div class="row">
-        <button id="allBtn">Who has logged in</button>
-        <button id="onlineBtn">Who is online</button>
-      </div>
+    <main>
+      <section class="hero">
+        <p class="greeting"><span class="wave" aria-hidden="true">👋</span> <span id="greeting"></span></p>
+        <h1 id="heroTitle">Know your GPA before the results arrive.</h1>
+        <p class="hero-text">Choose your semester and we will ask only for what that semester needs.</p>
+      </section>
 
-      <h2 id="listTitle"></h2>
-      <p id="homeMessage" class="message"></p>
-      <ul id="peopleList"></ul>
-    </div>
+      <section id="steps" class="steps">
 
+        <!-- Step 1: choose the semester -->
+        <div id="pickPage" class="step card">
+          <h2 class="step-title">Which semester do you want to calculate?</h2>
+          <p class="step-sub">Pick one. For semester 2 and later, we will ask for your CGPA up to the previous semester.</p>
+          <div class="sem-grid" id="semGrid"></div>
+        </div>
+
+        <!-- Step 2: CGPA till the previous semester -->
+        <div id="prevPage" class="step card" hidden>
+          <button type="button" class="back-link" id="prevBack">← Choose another semester</button>
+          <h2 class="step-title" id="prevTitle"></h2>
+          <p class="step-sub" id="prevHelp"></p>
+          <form id="prevForm" class="prev-form" novalidate>
+            <div class="field">
+              <label for="prevCgpa">CGPA up to the previous semester</label>
+              <input id="prevCgpa" type="text" inputmode="decimal" placeholder="e.g. 8.45" maxlength="5" autocomplete="off" aria-describedby="prevError">
+              <p class="field-error" id="prevError" role="alert"></p>
+            </div>
+            <div class="prev-actions">
+              <button type="submit" class="btn btn-primary">Continue</button>
+              <button type="button" id="prevSkip" class="btn btn-quiet">I don't know it, calculate GPA only</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Step 3: only that semester's subjects -->
+        <div id="calcWrap" class="step" hidden>
+          <div class="calc-head">
+            <div>
+              <button type="button" class="back-link" id="calcBack">← Change semester</button>
+              <h2 class="step-title" id="calcTitle"></h2>
+            </div>
+            <button type="button" id="prevChip" class="chip-btn" hidden></button>
+          </div>
+
+          <div class="calculator">
+            <div class="subjects-panel reveal">
+              <h2>Subjects</h2>
+              <p class="dept">B.E. Computer Science and Engineering, National Engineering College, Regulations 2023</p>
+              <p class="sem-info" id="semInfo"></p>
+              <div id="rows"></div>
+              <div class="panel-actions">
+                <button id="addRow" type="button" class="btn btn-outline">+ Add extra subject</button>
+                <button id="resetAll" type="button" class="btn btn-quiet">Clear semester</button>
+              </div>
+            </div>
+
+            <aside class="result-panel reveal" aria-live="polite">
+              <p class="result-label" id="gpaLabel">Semester GPA</p>
+              <div class="gauge">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="g-track" cx="60" cy="60" r="52"></circle>
+                  <circle id="gaugeArc" class="g-arc" cx="60" cy="60" r="52"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <p id="gpaValue" class="gpa-value">–</p>
+                  <span id="mood" class="mood" aria-hidden="true">🎯</span>
+                </div>
+              </div>
+              <p id="gpaNote" class="gpa-note">Pick a grade for at least one subject.</p>
+              <dl>
+                <div><dt>Subjects counted</dt><dd id="countValue">0</dd></div>
+                <div><dt>Total credits</dt><dd id="creditValue">0</dd></div>
+              </dl>
+            </aside>
+          </div>
+
+          <section id="cgpaCard" class="cgpa-card reveal" hidden>
+            <div class="cgpa-main">
+              <p class="cgpa-label" id="cgpaLabel">Your CGPA</p>
+              <p id="cgpaValue" class="cgpa-value">–</p>
+              <span id="cgpaDelta" class="delta" hidden></span>
+              <p id="cgpaNote" class="cgpa-note"></p>
+            </div>
+            <div class="cgpa-compare">
+              <p class="chart-title">How your CGPA changes</p>
+              <div class="cmp"><span class="cmp-name">Before this semester</span><span class="cmp-track"><span id="prevFill" class="cmp-fill"></span></span><span id="prevNum" class="cmp-num">–</span></div>
+              <div class="cmp"><span class="cmp-name">This semester GPA</span><span class="cmp-track"><span id="gpaFill" class="cmp-fill"></span></span><span id="gpaNum" class="cmp-num">–</span></div>
+              <div class="cmp new"><span class="cmp-name">New CGPA</span><span class="cmp-track"><span id="newFill" class="cmp-fill"></span></span><span id="newNum" class="cmp-num">–</span></div>
+              <dl>
+                <div><dt>Credits before this semester</dt><dd id="prevCreditsNum">0</dd></div>
+                <div><dt>Credits graded this semester</dt><dd id="thisCreditsNum">0</dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+
+      </section>
+    </main>
+
+    <footer class="site-footer reveal">
+      <p>Built as a learning project. Check your college's grade-point table before relying on the result.</p>
+    </footer>
   </div>
 
-  <!-- ========== SCRIPT (what it does) ========== -->
-  <script type="module">
-    // 1. Load Firebase (the database service made by Google)
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, doc, setDoc, updateDoc, collection, getDocs, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  <div id="scrollBar" aria-hidden="true"></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-    // 2. PASTE YOUR OWN FIREBASE SETTINGS HERE (see the setup steps)
-    const firebaseConfig = {
-      apiKey: "PASTE_HERE",
-      authDomain: "PASTE_HERE",
-      projectId: "PASTE_HERE",
-      storageBucket: "PASTE_HERE",
-      messagingSenderId: "PASTE_HERE",
-      appId: "PASTE_HERE"
-    };
-
-    // 3. Get the things we need from the page
-    const loginPage = document.getElementById("loginPage");
-    const homePage = document.getElementById("homePage");
-    const nameInput = document.getElementById("nameInput");
-    const loginBtn = document.getElementById("loginBtn");
-    const loginMessage = document.getElementById("loginMessage");
-    const welcomeText = document.getElementById("welcomeText");
-    const listTitle = document.getElementById("listTitle");
-    const homeMessage = document.getElementById("homeMessage");
-    const peopleList = document.getElementById("peopleList");
-
-    const CURRENT_KEY = "login_db_current";   // remembers who is logged in on this device
-    const ONLINE_SECONDS = 90;                // seen in the last 90 seconds = online
-
-    if (firebaseConfig.apiKey === "PASTE_HERE") {
-      loginMessage.textContent = "Firebase settings are missing. Paste them into the code first.";
-      loginMessage.className = "message error";
-      loginBtn.disabled = true;
-      throw new Error("Firebase config not filled in");
-    }
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    let heartbeat = null;
-
-    // A safe database id from the name, e.g. "Priya Sharma" -> "priya_sharma"
-    function makeId(name) {
-      return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-    }
-
-    // ----- LOGIN: save the name in the database -----
-    async function login() {
-      const name = nameInput.value.trim().replace(/\s+/g, " ");
-      const id = makeId(name);
-
-      if (id === "") {
-        loginMessage.textContent = "Please enter your name.";
-        loginMessage.className = "message error";
-        return;
-      }
-
-      loginBtn.disabled = true;
-      loginMessage.className = "message";
-      loginMessage.textContent = "Saving to database...";
-
-      try {
-        await setDoc(doc(db, "users", id), {
-          name: name,
-          online: true,
-          lastLogin: serverTimestamp(),
-          lastSeen: serverTimestamp()
-        }, { merge: true });
-
-        localStorage.setItem(CURRENT_KEY, name);
-        showHome(name);
-      } catch (error) {
-        loginMessage.textContent = "Could not save: " + error.message;
-        loginMessage.className = "message error";
-      }
-      loginBtn.disabled = false;
-    }
-
-    // ----- LOGOUT: mark the person as offline in the database -----
-    async function logout() {
-      const name = localStorage.getItem(CURRENT_KEY);
-      clearInterval(heartbeat);
-      if (name) {
-        try { await updateDoc(doc(db, "users", makeId(name)), { online: false }); } catch (e) {}
-      }
-      localStorage.removeItem(CURRENT_KEY);
-      nameInput.value = "";
-      loginMessage.textContent = "";
-      peopleList.innerHTML = "";
-      homeMessage.textContent = "";
-      listTitle.textContent = "";
-      homePage.classList.add("hidden");
-      loginPage.classList.remove("hidden");
-    }
-
-    // ----- Show page 2 and keep telling the database "I am still here" -----
-    function showHome(name) {
-      welcomeText.textContent = "Hello, " + name;
-      loginPage.classList.add("hidden");
-      homePage.classList.remove("hidden");
-
-      clearInterval(heartbeat);
-      heartbeat = setInterval(function () {
-        updateDoc(doc(db, "users", makeId(name)), { online: true, lastSeen: serverTimestamp() }).catch(function () {});
-      }, 30000);
-    }
-
-    // ----- FETCH from the database and show the list -----
-    async function loadPeople(onlyOnline) {
-      listTitle.textContent = onlyOnline ? "People online now" : "People who have logged in";
-      homeMessage.className = "message";
-      homeMessage.textContent = "Loading from database...";
-      peopleList.innerHTML = "";
-
-      try {
-        const snapshot = await getDocs(collection(db, "users"));
-        const now = Date.now();
-        const people = [];
-
-        snapshot.forEach(function (d) {
-          const data = d.data();
-          const seen = data.lastSeen ? data.lastSeen.toDate() : null;
-          const isOnline = data.online === true && seen !== null && (now - seen.getTime()) < ONLINE_SECONDS * 1000;
-          people.push({ name: data.name, online: isOnline, seen: seen });
-        });
-
-        const shown = onlyOnline ? people.filter(function (p) { return p.online; }) : people;
-        shown.sort(function (a, b) { return (b.seen || 0) - (a.seen || 0); });
-
-        homeMessage.textContent = shown.length === 0 ? "Nobody found." : shown.length + " found.";
-
-        shown.forEach(function (p) {
-          const li = document.createElement("li");
-
-          const dot = document.createElement("span");
-          dot.className = "dot" + (p.online ? " online" : "");
-
-          const name = document.createElement("span");
-          name.textContent = p.name;
-
-          const time = document.createElement("span");
-          time.className = "time";
-          time.textContent = p.seen ? "Last seen " + p.seen.toLocaleString() : "";
-
-          li.appendChild(dot);
-          li.appendChild(name);
-          li.appendChild(time);
-          peopleList.appendChild(li);
-        });
-      } catch (error) {
-        homeMessage.textContent = "Could not load: " + error.message;
-        homeMessage.className = "message error";
-      }
-    }
-
-    // ----- Connect the buttons -----
-    loginBtn.addEventListener("click", login);
-    document.getElementById("logoutBtn").addEventListener("click", logout);
-    document.getElementById("allBtn").addEventListener("click", function () { loadPeople(false); });
-    document.getElementById("onlineBtn").addEventListener("click", function () { loadPeople(true); });
-    nameInput.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") login();
-    });
-
-    // ----- When the page opens: if already logged in, go straight to page 2 -----
-    const saved = localStorage.getItem(CURRENT_KEY);
-    if (saved) {
-      showHome(saved);
-      updateDoc(doc(db, "users", makeId(saved)), { online: true, lastSeen: serverTimestamp() }).catch(function () {});
-    }
-  </script>
+  <script src="subjects.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
