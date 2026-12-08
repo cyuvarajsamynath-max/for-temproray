@@ -1,3 +1,19 @@
+// ---------- Safety check: are all 4 files the new version? ----------
+(function checkFiles() {
+  const needed = ["splash", "loginScreen", "app", "rows", "semGrid", "prevForm", "calcWrap", "cgpaCard", "gaugeArc", "themeBtn", "scrollBar", "confetti"];
+  const missing = needed.filter(function (id) { return !document.getElementById(id); });
+  const noData = !window.CURRICULUM || !window.ELECTIVES;
+  if (missing.length === 0 && !noData) return;
+
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;padding:14px 18px;background:#b42318;color:#fff;font:600 15px Arial,sans-serif;text-align:center";
+  box.textContent = noData
+    ? "subjects.js was not found. Upload it to the same folder as index.html, then press Ctrl + F5."
+    : "Your files do not match (index.html is an old version). Upload all 4 new files together, then press Ctrl + F5.";
+  document.body.appendChild(box);
+  if (missing.length) throw new Error("Missing elements: " + missing.join(", "));
+})();
+
 const GRADE_POINTS = { "O": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0 };
 const GRADE_COLORS = { "O": "#15803d", "A+": "#16a34a", "A": "#65a30d", "B+": "#ca8a04", "B": "#ea580c", "C": "#dc2626", "U": "#7f1d1d" };
 const STORAGE_KEY = "cgpahub_user";
@@ -590,4 +606,355 @@ function showView(name, scroll) {
     const el = views[key];
     if (key === name) {
       el.hidden = false;
-      el.classList.
+      el.classList.remove("in");
+      void el.offsetWidth;
+      el.classList.add("in");
+    } else {
+      el.hidden = true;
+    }
+  });
+  if (scroll) {
+    document.getElementById("steps").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  }
+}
+
+function buildPick() {
+  semGrid.innerHTML = "";
+  for (let n = 1; n <= SEM_COUNT; n++) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "sem-card" + (semStats(n).count > 0 ? " saved" : "");
+    card.dataset.sem = n;
+    card.style.setProperty("--n", n - 1);
+    const subjects = (CURR[n] || []).length;
+    card.innerHTML = '<span class="sem-num">' + n + '</span><span class="sem-name">Semester ' + n +
+      '</span><span class="sem-meta">' + semCredits(n) + " credits, " + subjects + (subjects === 1 ? " subject" : " subjects") + "</span>";
+    semGrid.appendChild(card);
+  }
+}
+
+function openPick(scroll) {
+  state.sem = null;
+  buildPick();
+  showView("pick", scroll);
+}
+
+function openPrev() {
+  const n = state.sem;
+  document.getElementById("prevTitle").textContent = "What is your CGPA up to Semester " + (n - 1) + "?";
+  document.getElementById("prevHelp").textContent =
+    (n === 2 ? "Semester 1" : "Semesters 1 to " + (n - 1)) + " have " + creditsBefore(n) +
+    " credits in total. We combine your CGPA with this semester's GPA to find your new CGPA.";
+  const saved = state.prev[n];
+  prevInput.value = typeof saved === "number" ? String(saved) : "";
+  prevError.textContent = "";
+  prevInput.removeAttribute("aria-invalid");
+  showView("prev", true);
+  setTimeout(function () { prevInput.focus({ preventScroll: true }); }, 500);
+}
+
+function openCalc() {
+  document.getElementById("calcTitle").textContent = "Semester " + state.sem;
+  buildRows();
+  refresh(false);
+  showView("calc", true);
+}
+
+function chooseSemester(n) {
+  state.sem = n;
+  saveMarks();
+  if (n === 1) openCalc();
+  else openPrev();
+}
+
+function startCalculator(roll) {
+  loadMarks(roll);
+  openPick(false);
+}
+
+function stopCalculator() {
+  saveMarks();
+  currentRoll = null;
+  state = { sem: null, prev: {}, data: {} };
+  rowsBox.innerHTML = "";
+  semGrid.innerHTML = "";
+  Object.keys(views).forEach(function (key) { views[key].hidden = key !== "pick"; });
+}
+
+// ---------- Show the numbers ----------
+function setFill(id, value) {
+  document.getElementById(id).style.width = value === null ? "0%" : Math.min(value, 10) * 10 + "%";
+}
+
+function refresh(celebrate) {
+  const n = state.sem;
+  const s = semStats(n);
+  gpaLabel.textContent = "Semester " + n + " GPA";
+  const gpa = s.credits > 0 ? s.points / s.credits : null;
+
+  if (gpa === null) {
+    clearNumber(gpaValue);
+    setGauge(0);
+    moodEl.textContent = "🎯";
+    wasHigh = false;
+    gaugeEl.classList.add("idle");
+    gaugeEl.classList.remove("high");
+    gpaNote.textContent = "Pick a grade for at least one subject.";
+  } else {
+    showNumber(gpaValue, gpa);
+    setGauge(gpa);
+    const mood = moodFor(gpa);
+    if (moodEl.textContent !== mood) {
+      moodEl.textContent = mood;
+      moodEl.classList.remove("bounce");
+      void moodEl.offsetWidth;
+      moodEl.classList.add("bounce");
+    }
+    if (celebrate && gpa >= 9 && !wasHigh) launchConfetti();
+    wasHigh = gpa >= 9;
+    gaugeEl.classList.remove("idle");
+    gaugeEl.classList.toggle("high", gpa >= 9);
+    gpaNote.textContent = remarkFor(gpa);
+  }
+  setStat(document.getElementById("countValue"), s.count);
+  setStat(document.getElementById("creditValue"), s.credits);
+  semInfo.textContent = "This semester has " + s.total + " credits. Graded so far: " + s.credits + " credits.";
+
+  // Previous CGPA chip
+  const prev = state.prev[n];
+  const hasPrev = n > 1 && typeof prev === "number";
+  if (n === 1) {
+    prevChip.hidden = true;
+  } else {
+    prevChip.hidden = false;
+    prevChip.innerHTML = hasPrev ? "Previous CGPA <b>" + prev.toFixed(2) + "</b> · Edit" : "+ Add previous CGPA";
+  }
+
+  // New CGPA = (previous CGPA x earlier credits + this semester's points) / (all credits)
+  cgpaCard.hidden = !hasPrev;
+  if (!hasPrev) return;
+
+  const before = creditsBefore(n);
+  document.getElementById("cgpaLabel").textContent = "CGPA till Semester " + n;
+  document.getElementById("prevCreditsNum").textContent = before;
+  document.getElementById("thisCreditsNum").textContent = s.credits;
+  document.getElementById("prevNum").textContent = prev.toFixed(2);
+  setFill("prevFill", prev);
+
+  if (gpa === null) {
+    clearNumber(cgpaValue);
+    cgpaDelta.hidden = true;
+    cgpaNote.textContent = "Pick grades to see your new CGPA.";
+    document.getElementById("gpaNum").textContent = "–";
+    document.getElementById("newNum").textContent = "–";
+    setFill("gpaFill", null);
+    setFill("newFill", null);
+    return;
+  }
+
+  const newCgpa = (prev * before + s.points) / (before + s.credits);
+  const change = newCgpa - prev;
+  showNumber(cgpaValue, newCgpa);
+  cgpaDelta.hidden = false;
+  cgpaDelta.className = "delta" + (Math.abs(change) < 0.005 ? " same" : change < 0 ? " down" : "");
+  cgpaDelta.textContent = Math.abs(change) < 0.005 ? "No change" : (change > 0 ? "▲ +" : "▼ ") + change.toFixed(2) + " from before";
+  cgpaNote.textContent = "Calculated from " + (before + s.credits) + " credits.";
+  document.getElementById("gpaNum").textContent = gpa.toFixed(2);
+  document.getElementById("newNum").textContent = newCgpa.toFixed(2);
+  setFill("gpaFill", gpa);
+  setFill("newFill", newCgpa);
+}
+
+// ---------- Events ----------
+semGrid.addEventListener("click", function (event) {
+  const card = event.target.closest(".sem-card");
+  if (card) chooseSemester(Number(card.dataset.sem));
+});
+
+document.getElementById("prevBack").addEventListener("click", function () { openPick(true); });
+document.getElementById("calcBack").addEventListener("click", function () { openPick(true); });
+prevChip.addEventListener("click", openPrev);
+
+prevInput.addEventListener("input", function () {
+  prevError.textContent = "";
+  prevInput.removeAttribute("aria-invalid");
+});
+
+prevForm.addEventListener("submit", function (event) {
+  event.preventDefault();
+  const text = prevInput.value.trim().replace(",", ".");
+  let message = "";
+  if (text === "") message = "Enter your CGPA, for example 8.45.";
+  else if (!/^\d{1,2}(\.\d{1,2})?$/.test(text) || Number(text) > 10) message = "CGPA must be a number from 0 to 10.";
+
+  if (message) {
+    prevError.textContent = message;
+    prevInput.setAttribute("aria-invalid", "true");
+    prevForm.classList.remove("shake");
+    void prevForm.offsetWidth;
+    prevForm.classList.add("shake");
+    return;
+  }
+  state.prev[state.sem] = Math.round(Number(text) * 100) / 100;
+  saveMarks();
+  openCalc();
+});
+
+document.getElementById("prevSkip").addEventListener("click", function () {
+  state.prev[state.sem] = null;
+  saveMarks();
+  openCalc();
+});
+
+document.getElementById("addRow").addEventListener("click", function () {
+  const sd = semData(state.sem);
+  const extra = { name: "", credits: 3, grade: "" };
+  sd.extras.push(extra);
+  const row = extraRow(extra, sd.extras.length - 1, 0);
+  rowsBox.appendChild(row);
+  row.querySelector(".subject-name").focus();
+  saveMarks();
+  refresh(false);
+});
+
+document.getElementById("resetAll").addEventListener("click", function () {
+  delete state.data[state.sem];
+  saveMarks();
+  buildRows();
+  refresh(false);
+  showToast("Semester " + state.sem + " cleared.");
+});
+
+rowsBox.addEventListener("input", function (event) {
+  const row = event.target.closest(".row.extra");
+  if (row && event.target.classList.contains("subject-name")) {
+    semData(state.sem).extras[Number(row.dataset.index)].name = event.target.value;
+    saveMarks();
+  }
+});
+
+rowsBox.addEventListener("change", function (event) {
+  const sd = semData(state.sem);
+  if (event.target.classList.contains("elective-select")) {
+    sd.electives[event.target.closest(".row").dataset.id] = event.target.value;
+    saveMarks();
+  } else if (event.target.classList.contains("credits")) {
+    const row = event.target.closest(".row.extra");
+    sd.extras[Number(row.dataset.index)].credits = Number(event.target.value);
+    saveMarks();
+    refresh(false);
+  }
+});
+
+rowsBox.addEventListener("click", function (event) {
+  const sd = semData(state.sem);
+
+  // Choosing a grade
+  const pill = event.target.closest(".pill");
+  if (pill) {
+    const row = pill.closest(".row");
+    const wasActive = pill.classList.contains("active");
+    const grade = wasActive ? "" : pill.dataset.grade;
+
+    row.querySelectorAll(".pill").forEach(function (p) {
+      p.classList.remove("active");
+      p.setAttribute("aria-pressed", "false");
+    });
+    if (grade) {
+      pill.classList.add("active");
+      pill.setAttribute("aria-pressed", "true");
+      row.style.setProperty("--gc", GRADE_COLORS[grade]);
+      const box = pill.getBoundingClientRect();
+      sparkle(box.left + box.width / 2, box.top + box.height / 2, GRADE_COLORS[grade]);
+    } else {
+      row.style.removeProperty("--gc");
+    }
+
+    if (row.classList.contains("course")) {
+      if (grade) sd.grades[row.dataset.id] = grade;
+      else delete sd.grades[row.dataset.id];
+    } else {
+      sd.extras[Number(row.dataset.index)].grade = grade;
+    }
+    saveMarks();
+    refresh(true);
+    return;
+  }
+
+  // Removing an extra subject
+  const removeBtn = event.target.closest(".btn-remove");
+  if (!removeBtn) return;
+  const row = removeBtn.closest(".row.extra");
+  row.classList.add("removing");
+  setTimeout(function () {
+    sd.extras.splice(Number(row.dataset.index), 1);
+    row.remove();
+    rowsBox.querySelectorAll(".row.extra").forEach(function (r, i) { r.dataset.index = i; });
+    saveMarks();
+    refresh(false);
+  }, reduceMotion ? 0 : 250);
+});
+
+// ---------- Extra animation helpers ----------
+// Little burst of dots when a grade is chosen
+function sparkle(x, y, color) {
+  if (reduceMotion) return;
+  for (let i = 0; i < 8; i++) {
+    const dot = document.createElement("span");
+    dot.className = "spark";
+    dot.style.left = x + "px";
+    dot.style.top = y + "px";
+    dot.style.background = color;
+    document.body.appendChild(dot);
+    const angle = (Math.PI * 2 * i) / 8;
+    const dist = 28 + Math.random() * 16;
+    const move = "translate(calc(-50% + " + Math.cos(angle) * dist + "px), calc(-50% + " + Math.sin(angle) * dist + "px)) scale(0)";
+    const anim = dot.animate(
+      [{ transform: "translate(-50%, -50%) scale(1)", opacity: 1 }, { transform: move, opacity: 0 }],
+      { duration: 550, easing: "ease-out" }
+    );
+    anim.onfinish = function () { dot.remove(); };
+  }
+}
+
+// Numbers pop when they change
+function setStat(el, value) {
+  if (el.textContent === String(value)) return;
+  el.textContent = value;
+  el.classList.remove("bump");
+  void el.offsetWidth;
+  el.classList.add("bump");
+}
+
+// Glow that follows the mouse inside the panels
+document.addEventListener("pointermove", function (event) {
+  const panel = event.target.closest && event.target.closest(".subjects-panel, .result-panel");
+  if (!panel) return;
+  const box = panel.getBoundingClientRect();
+  panel.style.setProperty("--mx", (event.clientX - box.left) + "px");
+  panel.style.setProperty("--my", (event.clientY - box.top) + "px");
+});
+
+// Progress line at the top while scrolling
+window.addEventListener("scroll", function () {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  scrollBar.style.transform = "scaleX(" + (max > 0 ? Math.min(window.scrollY / max, 1) : 0) + ")";
+}, { passive: true });
+
+// Split the headline into words so they can fly in one by one
+(function splitHeadline() {
+  const title = document.getElementById("heroTitle");
+  const text = title.textContent.trim();
+  title.setAttribute("aria-label", text);
+  title.textContent = "";
+  text.split(" ").forEach(function (word, i, all) {
+    const span = document.createElement("span");
+    span.className = "w";
+    span.style.setProperty("--i", i);
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = word;
+    title.appendChild(span);
+    if (i < all.length - 1) title.appendChild(document.createTextNode(" "));
+  });
+})();
+
